@@ -144,7 +144,7 @@ tasks.register("publishCurseForge", TaskPublishCurseForge) {
         disableVersionDetection()
 
         UploadArtifact mainFile = upload(cf_project_id, remapJar)
-        mainFile.addEnvironment("Server", "Client")
+        mainFile.addEnvironment("Server")
         mainFile.displayName = "${base.archivesName.get()}-${version}"
         mainFile.releaseType = "release"
         mainFile.changelog = CHANGELOG

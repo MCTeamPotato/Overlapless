@@ -1,10 +1,55 @@
 pluginManagement {
     repositories {
+        mavenCentral()
         gradlePluginPortal()
-        maven { name = "MinecraftForge"; url = "https://files.minecraftforge.net/maven/" }
-        maven { name = "NeoForged";      url = 'https://maven.neoforged.net/releases' }
-        maven { name = "FabricMC";       url = "https://maven.fabricmc.net/" }
+        maven { name = "KikuGie Releases"; url = "https://maven.kikugie.dev/releases" }
+        maven { name = "KikuGie Snapshots"; url = "https://maven.kikugie.dev/snapshots" }
         maven { name = "Architectury";   url = "https://maven.architectury.dev/" }
+        maven { name = "MinecraftForge"; url = "https://files.minecraftforge.net/maven/" }
+        maven { name = "NeoForged";      url = "https://maven.neoforged.net/releases" }
+        maven { name = "FabricMC";       url = "https://maven.fabricmc.net/" }
+        maven { name = "ParchmentMC";    url = "https://maven.parchmentmc.org" }
+    }
+}
+
+plugins {
+    id 'dev.kikugie.stonecutter' version '0.9.8'
+}
+
+// The loader is the suffix of the node name, so every node can decide its own platform before its build script
+// applies Architectury Loom.
+gradle.beforeProject { project ->
+    def parts = project.name.split('-')
+    if (parts.length < 2) return
+    def loader = parts[parts.length - 1]
+    if (loader == 'forge') {
+        project.ext.set('loom.platform', 'forge')
+    } else if (loader == 'neoforge') {
+        project.ext.set('loom.platform', 'neoForge')
+    } else if (loader == 'fabric') {
+        project.ext.set('loom.platform', 'fabric')
+    }
+}
+
+def rootDescriptor = rootProject
+
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.node.gradle'
+
+    create(rootDescriptor) {
+        versions([
+                '1.16.5-forge'    : '1.16.5',
+                '1.18.2-forge'    : '1.18.2',
+                '1.20.1-forge'    : '1.20.1',
+                '1.20.1-fabric'   : '1.20.1',
+                '1.21.1-fabric'   : '1.21.1',
+                '1.21.1-neoforge' : '1.21.1',
+                '1.21.4-neoforge' : '1.21.4',
+                '1.21.6-neoforge' : '1.21.6',
+                '1.21.8-neoforge' : '1.21.8',
+                '1.21.11-neoforge': '1.21.11'
+        ])
     }
 }
 

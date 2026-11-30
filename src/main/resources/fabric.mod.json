@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "overlapless",
+  "version": "${version}",
+  "name": "Overlapless",
+  "description": "Prevents structures and selected features from generating on top of structures that are already there.",
+  "authors": [
+    "Kall"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "me.kall.overlapless.OverlaplessFabric"
+    ]
+  },
+  "mixins": [
+    "overlapless.mixins.json",
+    "overlapless.fabric.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "${minecraft}"
+  }
+}

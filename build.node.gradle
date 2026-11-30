@@ -1,0 +1,164 @@
+import net.darkhax.curseforgegradle.TaskPublishCurseForge
+import net.darkhax.curseforgegradle.UploadArtifact
+
+plugins {
+    id 'dev.architectury.loom' version '1.13-SNAPSHOT'
+    id 'net.darkhax.curseforgegradle' version '1.1.+'
+}
+
+// This script is evaluated once per Stonecutter node. Everything below is driven by these values.
+def minecraftVersion = sc.current.version.toString()
+def nodeName = sc.current.project.toString()
+def loader = nodeName.substring(nodeName.lastIndexOf('-') + 1)
+def isFabric = loader == 'fabric'
+def isNeo = loader == 'neoforge'
+
+// Preprocessor constants so shared sources can say "//? if fabric { ... }".
+stonecutter {
+    constants.put('forge', loader == 'forge')
+    constants.put('neoforge', isNeo)
+    constants.put('fabric', isFabric)
+}
+
+def versionMap = [
+        "1.16.5" : [forge: "36.2.39"],
+        "1.18.2" : [forge: "40.3.12"     , parchment: "2022.11.06"],
+        "1.20.1" : [forge: "47.4.2"      , parchment: "2023.09.03"],
+        "1.21.1" : [neo  : "21.1.192"    , parchment: "2024.11.17"],
+        "1.21.4" : [neo  : "21.4.156"    , parchment: "2025.03.23"],
+        "1.21.6" : [neo  : "21.6.20-beta", parchment: "2025.06.29"],
+        "1.21.8" : [neo  : "21.8.52"     , parchment: "2025.09.14"],
+        "1.21.11": [neo  : "21.11.30-beta", parchment: "2025.12.20"]
+]
+
+def javaInfoMap = [
+        "1.16.5" : [version: JavaVersion.VERSION_1_8, release: 8, supported: ["Java 8", "Java 11", "Java 17"]],
+        "1.18.2" : [version: JavaVersion.VERSION_17, release: 17, supported: ["Java 17", "Java 21", "Java 22"]],
+        "1.20.1" : [version: JavaVersion.VERSION_17, release: 17, supported: ["Java 17", "Java 21", "Java 22"]],
+        "1.21.1" : [version: JavaVersion.VERSION_21, release: 21, supported: ["Java 21", "Java 22"]],
+        "1.21.4" : [version: JavaVersion.VERSION_21, release: 21, supported: ["Java 21", "Java 22"]],
+        "1.21.6" : [version: JavaVersion.VERSION_21, release: 21, supported: ["Java 21", "Java 22"]],
+        "1.21.8" : [version: JavaVersion.VERSION_21, release: 21, supported: ["Java 21", "Java 22"]],
+        "1.21.11": [version: JavaVersion.VERSION_21, release: 21, supported: ["Java 21", "Java 22"]]
+]
+
+def versionInfo = versionMap[minecraftVersion]
+def javaInfo = javaInfoMap[minecraftVersion]
+
+group = project.maven_group
+version = "${minecraftVersion}-${project.mod_version}"
+base {
+    // Forge and Fabric jars share a Minecraft version, so the loader is part of the name for Fabric only.
+    archivesName = isFabric ? "${archives_name}-fabric" : archives_name
+}
+
+loom {
+    silentMojangMappingsLicense()
+
+    mixin {
+        if (!isFabric) defaultRefmapName = "${archives_name}.refmap.json"
+        // Legacy Forge (1.20.1 and below) still resolves mixin targets through SRG names.
+        if (!isNeo && !isFabric) useLegacyMixinAp = true
+    }
+
+    if (!isNeo && !isFabric) {
+        forge {
+            mixinConfig "${archives_name}.mixins.json"
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { name = "ParchmentMC";    url = 'https://maven.parchmentmc.org' }
+    maven { name = "MinecraftForge"; url = "https://files.minecraftforge.net/maven/" }
+    maven { name = "NeoForged";      url = 'https://maven.neoforged.net/releases' }
+    maven { name = "FabricMC";       url = "https://maven.fabricmc.net/" }
+    maven { name = "Architectury";   url = "https://maven.architectury.dev/" }
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+        content { includeGroup "maven.modrinth" }
+    }
+    maven {
+        name = "CurseMaven"
+        url = "https://cursemaven.com"
+        content { includeGroup "curse.maven" }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraft:minecraft:${minecraftVersion}"
+    mappings loom.layered {
+        officialMojangMappings()
+        if (!isFabric && versionInfo.parchment != null) {
+            parchment("org.parchmentmc.data:parchment-${minecraftVersion}:${versionInfo.parchment}@zip")
+        }
+    }
+
+    if (isFabric) {
+        modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+    } else if (isNeo) {
+        neoForge "net.neoforged:neoforge:${versionInfo.neo}"
+    } else {
+        forge "net.minecraftforge:forge:${minecraftVersion}-${versionInfo.forge}"
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    if (isFabric) {
+        filesMatching('fabric.mod.json') {
+            expand version: project.version, minecraft: minecraftVersion
+        }
+        exclude 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml'
+    } else if (isNeo) {
+        filesMatching('META-INF/neoforge.mods.toml') {
+            expand version: project.version
+        }
+        exclude 'META-INF/mods.toml', 'fabric.mod.json', "${archives_name}.fabric.mixins.json"
+    } else {
+        filesMatching('META-INF/mods.toml') {
+            expand version: project.version
+        }
+        exclude 'META-INF/neoforge.mods.toml', 'fabric.mod.json', "${archives_name}.fabric.mixins.json"
+    }
+}
+
+java {
+    withSourcesJar()
+    JavaVersion javaVer = (JavaVersion) javaInfo.version
+    sourceCompatibility = javaVer
+    targetCompatibility = javaVer
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = (int) javaInfo.release
+}
+
+String CHANGELOG = file("${rootDir}/CHANGELOG.md").getText("UTF-8")
+
+tasks.register("publishCurseForge", TaskPublishCurseForge) {
+    if (!cf_project_id.isEmpty()) {
+        apiToken = System.getenv("CURSEFORGE_TOKEN")
+        disableVersionDetection()
+
+        UploadArtifact mainFile = upload(cf_project_id, remapJar)
+        mainFile.displayName = "${base.archivesName.get()}-${version}"
+        mainFile.releaseType = "release"
+        mainFile.changelog = CHANGELOG
+        mainFile.changelogType = "markdown"
+        mainFile.addModLoader(isFabric ? "Fabric" : (isNeo ? "NeoForge" : "Forge"))
+        Iterator supported = javaInfo.supported.iterator()
+        while (supported.hasNext()) {
+            mainFile.addJavaVersion(supported.next())
+        }
+        mainFile.addGameVersion(minecraftVersion)
+
+        UploadArtifact sourcesFile = mainFile.withAdditionalFile(sourcesJar)
+        sourcesFile.changelog = CHANGELOG
+        sourcesFile.changelogType = "markdown"
+    } else {
+        System.err.println("CurseForge Project ID is not provided")
+    }
+}

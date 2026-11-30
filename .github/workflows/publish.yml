@@ -1,4 +1,4 @@
-name: Publish Multi-Branch Release
+name: Publish Release
 
 on:
   release:
@@ -9,17 +9,26 @@ permissions:
   contents: write
 
 jobs:
-  build-matrix:
+  build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        branch: [1165, 1182, 1201, 1211, 1214, 1216, 1218, 12111, 1201-fabric, 1211-fabric]
+        node:
+          - 1.16.5-forge
+          - 1.18.2-forge
+          - 1.20.1-forge
+          - 1.20.1-fabric
+          - 1.21.1-fabric
+          - 1.21.1-neoforge
+          - 1.21.4-neoforge
+          - 1.21.6-neoforge
+          - 1.21.8-neoforge
+          - 1.21.11-neoforge
 
     steps:
-      - name: Checkout target branch
+      - name: Checkout
         uses: actions/checkout@v3
-        with:
-          ref: ${{ matrix.branch }}
 
       - name: Set up JDK 21
         uses: actions/setup-java@v3
@@ -34,13 +43,13 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             .gradle
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'build.gradle') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
 
       - uses: gradle/actions/wrapper-validation@v3
 
       - name: Build and Publish
         run: |
           chmod +x gradlew
-          ./gradlew build publishCurseForge publish --stacktrace -Porg.gradle.parallel.threads=4
+          ./gradlew :${{ matrix.node }}:build :${{ matrix.node }}:publishCurseForge --configure-on-demand --stacktrace
         env:
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}

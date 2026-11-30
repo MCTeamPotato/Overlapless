@@ -1,6 +1,7 @@
 run
+run-data
 build
 .gradle
 .idea
-run-data
 logs
+versions/*/build
